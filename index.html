@@ -1,0 +1,397 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#100D18">
+<title>NIGHT AI 🌙</title>
+<link rel="manifest" href="manifest.json">
+<style>
+:root {
+  --bg:#100D18;
+  --panel:#191323;
+  --bubble:#241B32;
+  --accent:#A855F7;
+  --text:#F7F1FF;
+  --muted:#A99BB8;
+}
+* {box-sizing:border-box}
+body {
+  margin:0;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",sans-serif;
+  height:100dvh;overflow:hidden;
+}
+button,input,textarea {font:inherit}
+button {cursor:pointer;color:inherit}
+.app {height:100dvh;display:flex;flex-direction:column;max-width:900px;margin:auto}
+header {
+  padding:15px 16px 12px;display:flex;align-items:center;
+  gap:13px;border-bottom:1px solid #ffffff12;background:var(--bg);
+}
+.menu {
+  border:0;background:var(--bubble);border-radius:13px;
+  width:43px;height:43px;font-size:21px;
+}
+.brand {flex:1}
+.brand h1 {margin:0;font-size:21px;letter-spacing:2px}
+.brand small {color:var(--muted);font-size:10px;letter-spacing:1px}
+.header-btn {
+  border:0;background:var(--bubble);border-radius:12px;
+  width:40px;height:40px;font-size:18px;
+}
+.messages {
+  flex:1;overflow-y:auto;padding:20px 14px 15px;
+  display:flex;flex-direction:column;gap:15px;scroll-behavior:smooth;
+}
+.welcome {margin:auto;text-align:center;padding:25px 10px}
+.moon {font-size:55px;margin-bottom:12px}
+.welcome h2 {font-size:25px;margin:0 0 8px}
+.welcome p {color:var(--muted);font-size:14px;line-height:1.5}
+.message {max-width:88%;padding:12px 15px;border-radius:18px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.user {align-self:flex-end;background:linear-gradient(135deg,#9333EA,#6D28D9);border-bottom-right-radius:5px}
+.ai {align-self:flex-start;background:var(--bubble);border-bottom-left-radius:5px}
+.ai img,.user img {max-width:100%;border-radius:12px;margin-top:8px}
+.typing {color:var(--muted);font-size:13px;padding:4px 12px}
+.composer-wrap {padding:10px 12px calc(12px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid #ffffff12}
+.composer {
+  display:flex;align-items:flex-end;gap:8px;background:var(--panel);
+  border:1px solid #ffffff18;border-radius:22px;padding:8px;
+}
+#messageInput {
+  flex:1;resize:none;max-height:120px;min-height:40px;
+  border:0;outline:0;background:transparent;color:var(--text);
+  padding:10px 5px;font-size:16px;
+}
+.tool {
+  width:40px;height:40px;flex-shrink:0;border:0;border-radius:14px;
+  background:var(--bubble);font-size:18px;
+}
+.send {background:var(--accent);font-size:22px;font-weight:bold}
+.panel {
+  position:fixed;inset:0;background:#0009;z-index:5;display:none;
+}
+.panel.open {display:block}
+.drawer {
+  position:absolute;left:0;top:0;bottom:0;width:min(330px,88vw);
+  background:var(--panel);padding:20px;display:flex;flex-direction:column;
+  border-right:1px solid #ffffff15;
+}
+.drawer-head {display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+.drawer h2 {font-size:19px;margin:0}
+.new-chat {
+  border:0;background:var(--accent);padding:13px;border-radius:13px;
+  font-weight:600;margin-bottom:12px;
+}
+#search {width:100%;padding:12px;border:1px solid #ffffff20;background:var(--bg);color:var(--text);border-radius:12px;outline:0;margin-bottom:12px}
+.chat-list {overflow:auto;flex:1}
+.chat-item {
+  display:flex;align-items:center;gap:7px;padding:11px;
+  border-radius:12px;margin-bottom:5px;background:transparent;
+}
+.chat-item.active {background:var(--bubble)}
+.chat-name {flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.chat-item button {border:0;background:transparent;color:var(--muted);padding:5px}
+.settings {
+  position:fixed;inset:0;background:#000a;z-index:8;display:none;
+  align-items:center;justify-content:center;padding:18px;
+}
+.settings.open {display:flex}
+.settings-card {background:var(--panel);border:1px solid #ffffff20;border-radius:20px;padding:20px;width:min(420px,100%);max-height:85dvh;overflow:auto}
+.settings-card h2 {margin-top:0}
+.settings-card label {display:block;color:var(--muted);font-size:13px;margin:16px 0 7px}
+.settings-card select,.settings-card input {
+  width:100%;padding:12px;background:var(--bg);color:var(--text);
+  border:1px solid #ffffff20;border-radius:10px;
+}
+.setting-row {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.close-btn {border:0;background:var(--bubble);padding:10px 14px;border-radius:10px}
+.memory-note {color:var(--muted);font-size:12px;line-height:1.5}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <button class="menu" id="menuBtn">☰</button>
+  <div class="brand">
+    <h1>NIGHT AI 🌙</h1>
+    <small>ТВОЙ ПЕРСОНАЛЬНЫЙ ИИ-ПОМОЩНИК</small>
+  </div>
+  <button class="header-btn" id="settingsBtn">⚙️</button>
+</header>
+
+<main class="messages" id="messages">
+  <div class="welcome" id="welcome">
+    <div class="moon">🌙</div>
+    <h2>Привет! Я NIGHT AI</h2>
+    <p>Рад видеть тебя. Напиши мне что-нибудь — начнём общаться!</p>
+  </div>
+</main>
+<div class="typing" id="typing" hidden>NIGHT AI думает... 🌙</div>
+
+<div class="composer-wrap">
+  <div class="composer">
+    <button class="tool" id="photoBtn" title="Добавить фото">＋</button>
+    <input type="file" id="photoInput" accept="image/*" hidden>
+    <textarea id="messageInput" rows="1" placeholder="Напиши сообщение..."></textarea>
+    <button class="tool" id="micBtn" title="Голосовой ввод">🎙️</button>
+    <button class="tool send" id="sendBtn">↑</button>
+  </div>
+</div>
+</div>
+
+<div class="panel" id="chatPanel">
+  <div class="drawer">
+    <div class="drawer-head">
+      <h2>Мои чаты 🌙</h2>
+      <button class="close-btn" id="closeChats">✕</button>
+    </div>
+    <button class="new-chat" id="newChat">＋ Новый чат</button>
+    <input id="search" placeholder="Поиск по чатам...">
+    <div class="chat-list" id="chatList"></div>
+  </div>
+</div>
+
+<div class="settings" id="settingsPanel">
+  <div class="settings-card">
+    <div class="drawer-head">
+      <h2>Настройки ⚙️</h2>
+      <button class="close-btn" id="closeSettings">✕</button>
+    </div>
+    <label>Характер NIGHT AI</label>
+    <select id="personality">
+      <option>Дружелюбный</option>
+      <option>Смешной</option>
+      <option>Серьёзный</option>
+      <option>Саркастичный</option>
+      <option>Спокойный</option>
+      <option>Учитель</option>
+    </select>
+    <label>Тема оформления</label>
+    <select id="theme">
+      <option value="purple">Фиолетовая</option>
+      <option value="blue">Синяя</option>
+      <option value="black">Чёрная</option>
+      <option value="pink">Розовая</option>
+    </select>
+    <label class="setting-row">
+      <span>Голосовые ответы</span>
+      <input type="checkbox" id="voice" style="width:22px">
+    </label>
+    <p class="memory-note">История чатов и настройки сохраняются в памяти браузера на этом устройстве.</p>
+    <button class="close-btn" id="saveSettings">Сохранить</button>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const STORAGE = "night_ai_web_data_v1";
+
+let data;
+try { data = JSON.parse(localStorage.getItem(STORAGE)); } catch(e) {}
+if (!data || !Array.isArray(data.chats)) {
+  data = {
+    chats: [],
+    activeId: null,
+    memory: [],
+    settings: {personality:"Дружелюбный",theme:"purple",voice:false}
+  };
+}
+function save() {
+  localStorage.setItem(STORAGE, JSON.stringify(data));
+}
+function makeChat() {
+  const chat = {id:crypto.randomUUID(),title:"Новый чат",messages:[],pinned:false};
+  data.chats.unshift(chat);
+  data.activeId = chat.id;
+  save(); render();
+}
+if (!data.chats.length) makeChat();
+if (!data.chats.some(c => c.id === data.activeId)) data.activeId = data.chats[0].id;
+
+function currentChat() {
+  return data.chats.find(c => c.id === data.activeId);
+}
+function escapeHTML(s) {
+  return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function render() {
+  const chat = currentChat();
+  $("messages").innerHTML = "";
+  if (!chat || !chat.messages.length) {
+    $("messages").innerHTML = `<div class="welcome"><div class="moon">🌙</div><h2>Привет! Я NIGHT AI</h2><p>Напиши мне что-нибудь — начнём общаться!</p></div>`;
+  } else {
+    chat.messages.forEach(m => {
+      const el = document.createElement("div");
+      el.className = "message " + (m.role === "user" ? "user" : "ai");
+      el.textContent = m.content;
+      if (m.image) {
+        const img = document.createElement("img");
+        img.src = m.image;
+        el.appendChild(img);
+      }
+      $("messages").appendChild(el);
+    });
+  }
+  $("messages").scrollTop = $("messages").scrollHeight;
+  renderChats();
+}
+function renderChats() {
+  const q = $("search").value.toLowerCase();
+  $("chatList").innerHTML = "";
+  [...data.chats].sort((a,b)=>Number(b.pinned)-Number(a.pinned)).filter(c=>
+    c.title.toLowerCase().includes(q) || c.messages.some(m=>m.content.toLowerCase().includes(q))
+  ).forEach(c=>{
+    const row = document.createElement("div");
+    row.className = "chat-item" + (c.id===data.activeId?" active":"");
+    const name = document.createElement("span");
+    name.className = "chat-name";
+    name.textContent = (c.pinned?"📌 ":"")+c.title;
+    name.onclick = ()=>{data.activeId=c.id;save();render();$("chatPanel").classList.remove("open");};
+    const pin = document.createElement("button");
+    pin.textContent = "📌";
+    pin.onclick = ()=>{c.pinned=!c.pinned;save();renderChats();};
+    const del = document.createElement("button");
+    del.textContent = "×";
+    del.onclick = ()=>{
+      if (!confirm("Удалить этот чат?")) return;
+      data.chats=data.chats.filter(x=>x.id!==c.id);
+      if (!data.chats.length) makeChat();
+      else {if(data.activeId===c.id)data.activeId=data.chats[0].id;save();render();}
+    };
+    row.append(name,pin,del);
+    $("chatList").appendChild(row);
+  });
+}
+function addMessage(role,content,image=null) {
+  const chat=currentChat();
+  chat.messages.push({role,content,image});
+  if (role==="user" && chat.title==="Новый чат") chat.title=content.slice(0,25)||"Новый чат";
+  save();render();
+}
+function setTheme(theme) {
+  const themes = {
+    purple:["#100D18","#191323","#241B32","#A855F7"],
+    blue:["#091321","#101E30","#1B304A","#3B82F6"],
+    black:["#080808","#151515","#252525","#999999"],
+    pink:["#1A0D18","#281323","#3A1B32","#EC4899"]
+  };
+  const t=themes[theme]||themes.purple;
+  document.documentElement.style.setProperty("--bg",t[0]);
+  document.documentElement.style.setProperty("--panel",t[1]);
+  document.documentElement.style.setProperty("--bubble",t[2]);
+  document.documentElement.style.setProperty("--accent",t[3]);
+}
+function loadSettings() {
+  $("personality").value=data.settings.personality;
+  $("theme").value=data.settings.theme;
+  $("voice").checked=data.settings.voice;
+  setTheme(data.settings.theme);
+}
+$("menuBtn").onclick=()=>$("chatPanel").classList.add("open");
+$("closeChats").onclick=()=>$("chatPanel").classList.remove("open");
+$("chatPanel").onclick=e=>{if(e.target===$("chatPanel"))$("chatPanel").classList.remove("open");};
+$("newChat").onclick=()=>{makeChat();$("chatPanel").classList.remove("open");};
+$("search").oninput=renderChats;
+$("settingsBtn").onclick=()=>$("settingsPanel").classList.add("open");
+$("closeSettings").onclick=()=>$("settingsPanel").classList.remove("open");
+$("saveSettings").onclick=()=>{
+  data.settings.personality=$("personality").value;
+  data.settings.theme=$("theme").value;
+  data.settings.voice=$("voice").checked;
+  save();loadSettings();$("settingsPanel").classList.remove("open");
+};
+$("photoBtn").onclick=()=>$("photoInput").click();
+let selectedImage=null;
+$("photoInput").onchange=async e=>{
+  const file=e.target.files[0]; if(!file)return;
+  if(!file.type.startsWith("image/"))return alert("Выбери изображение.");
+  const img=new Image();
+  img.onload=()=>{
+    const canvas=document.createElement("canvas");
+    const scale=Math.min(512/img.width,512/img.height,1);
+    canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);
+    canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);
+    selectedImage=canvas.toDataURL("image/jpeg",0.65);
+    $("messageInput").placeholder="Фото добавлено. Напиши вопрос...";
+    URL.revokeObjectURL(img.src);
+  };
+  img.src=URL.createObjectURL(file);
+};
+$("sendBtn").onclick=send;
+$("messageInput").addEventListener("keydown",e=>{
+  if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send();}
+});
+async function send() {
+  const input=$("messageInput");
+  const content=input.value.trim();
+  if(!content&&!selectedImage)return;
+  const image=selectedImage;
+  selectedImage=null;
+  input.value="";input.placeholder="Напиши сообщение...";
+  addMessage("user",content,image);
+  if(content.startsWith("/запомни ")) {
+    data.memory.push(content.slice(9));save();
+    addMessage("assistant","Хорошо, сохраню это в памяти 🌙");return;
+  }
+  if(content==="/память") {
+    addMessage("assistant",data.memory.length?data.memory.map((x,i)=>(i+1)+". "+x).join("\n"):"Память пока пуста.");
+    return;
+  }
+  if(content.startsWith("/забыть ")) {
+    const term=content.slice(8).toLowerCase();
+    data.memory=data.memory.filter(x=>!x.toLowerCase().includes(term));
+    save();addMessage("assistant","Готово, подходящие записи удалены из памяти.");return;
+  }
+  if(content.startsWith("/поиск ")) {
+    $("typing").hidden=false;
+    try {
+      const r=await fetch("https://ru.wikipedia.org/api/rest_v1/page/summary/"+encodeURIComponent(content.slice(7)));
+      const j=await r.json();
+      addMessage("assistant",j.extract||"Не удалось найти статью.");
+    } catch(e) {addMessage("assistant","Не удалось выполнить поиск.");}
+    $("typing").hidden=true;return;
+  }
+  $("typing").hidden=false;
+  try {
+    const chat=currentChat();
+    const messages=chat.messages.slice(-7).map(m=>({
+      role:m.role==="assistant"?"assistant":"user",
+      content:m.content
+    }));
+    const response=await fetch("/api/chat",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({
+        messages,
+        image:image,
+        personality:data.settings.personality,
+        memory:data.memory
+      })
+    });
+    const result=await response.json();
+    if(!response.ok)throw new Error(result.error||"Ошибка сервера");
+    addMessage("assistant",result.reply||"Я не получил ответ.");
+    if(data.settings.voice && "speechSynthesis" in window) {
+      speechSynthesis.speak(new SpeechSynthesisUtterance(result.reply));
+    }
+  } catch(e) {
+    addMessage("assistant","Не удалось подключиться к серверу NIGHT AI. Проверь интернет или попробуй позже.\n\n"+e.message);
+  } finally {$("typing").hidden=true;}
+}
+$("micBtn").onclick=()=>{
+  const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SpeechRecognition){alert("Голосовой ввод недоступен в этом браузере. Попробуй диктовку клавиатуры iPhone.");return;}
+  const rec=new SpeechRecognition();
+  rec.lang="ru-RU";rec.onresult=e=>{
+    $("messageInput").value += e.results[0][0].transcript;
+  };
+  rec.start();
+};
+loadSettings();render();
+if("serviceWorker" in navigator) {
+  window.addEventListener("load",()=>navigator.serviceWorker.register("./service-worker.js").catch(()=>{}));
+}
+</script>
+</body>
+</html>
