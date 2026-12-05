@@ -218,8 +218,55 @@ function showRandomStatus() {
   $("typing").hidden = false;
 }
 
+/* Определяем, относится ли вопрос к погоде */
+function isWeatherRequest(text) {
+  return /(погод|температур|дожд|снег|ветер|на улице|осадки|прогноз погоды)/i.test(text);
+}
+
+/* Получаем координаты только для вопросов о погоде */
+function getUserLocation(text) {
+  if (!isWeatherRequest(text)) {
+    return Promise.resolve(null);
+  }
+
+  return new Promise(resolve => {
+    if (!navigator.geolocation) {
+      resolve(null);
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      position => {
+        resolve({
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude
+        });
+      },
+      error => {
+        console.log("Геолокация недоступна:", error.message);
+        resolve(null);
+      },
+      {
+        enableHighAccuracy: false,
+        timeout: 10000,
+        maximumAge: 600000
+      }
+    );
+  });
+}
+
+/* Часовой пояс телефона */
+function getUserTimezone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  } catch (error) {
+    return "UTC";
+  }
+}
+
 let data;
 try { data = JSON.parse(localStorage.getItem(STORAGE)); } catch(e) {}
+
 if (!data || !Array.isArray(data.chats)) {
   data = {
     chats: [],
@@ -228,27 +275,43 @@ if (!data || !Array.isArray(data.chats)) {
     settings: {personality:"Дружелюбный",theme:"purple",voice:false}
   };
 }
+
+if (!Array.isArray(data.memory)) data.memory = [];
+
+if (!data.settings) {
+  data.settings = {personality:"Дружелюбный",theme:"purple",voice:false};
+}
+
 function save() {
   localStorage.setItem(STORAGE, JSON.stringify(data));
 }
+
 function makeChat() {
   const chat = {id:crypto.randomUUID(),title:"Новый чат",messages:[],pinned:false};
   data.chats.unshift(chat);
   data.activeId = chat.id;
-  save(); render();
+  save();
+  render();
 }
+
 if (!data.chats.length) makeChat();
-if (!data.chats.some(c => c.id === data.activeId)) data.activeId = data.chats[0].id;
+
+if (!data.chats.some(c => c.id === data.activeId)) {
+  data.activeId = data.chats[0].id;
+}
 
 function currentChat() {
   return data.chats.find(c => c.id === data.activeId);
 }
+
 function escapeHTML(s) {
   return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
+
 function render() {
   const chat = currentChat();
   $("messages").innerHTML = "";
+
   if (!chat || !chat.messages.length) {
     $("messages").innerHTML = `<div class="welcome"><div class="moon">🌙</div><h2>Привет! Я NIGHT AI</h2><p>Напиши мне что-нибудь — начнём общаться!</p></div>`;
   } else {
@@ -256,50 +319,86 @@ function render() {
       const el = document.createElement("div");
       el.className = "message " + (m.role === "user" ? "user" : "ai");
       el.textContent = m.content;
+
       if (m.image) {
         const img = document.createElement("img");
         img.src = m.image;
         el.appendChild(img);
       }
+
       $("messages").appendChild(el);
     });
   }
+
   $("messages").scrollTop = $("messages").scrollHeight;
   renderChats();
 }
+
 function renderChats() {
   const q = $("search").value.toLowerCase();
   $("chatList").innerHTML = "";
-  [...data.chats].sort((a,b)=>Number(b.pinned)-Number(a.pinned)).filter(c=>
-    c.title.toLowerCase().includes(q) || c.messages.some(m=>m.content.toLowerCase().includes(q))
-  ).forEach(c=>{
-    const row = document.createElement("div");
-    row.className = "chat-item" + (c.id===data.activeId?" active":"");
-    const name = document.createElement("span");
-    name.className = "chat-name";
-    name.textContent = (c.pinned?"📌 ":"")+c.title;
-    name.onclick = ()=>{data.activeId=c.id;save();render();$("chatPanel").classList.remove("open");};
-    const pin = document.createElement("button");
-    pin.textContent = "📌";
-    pin.onclick = ()=>{c.pinned=!c.pinned;save();renderChats();};
-    const del = document.createElement("button");
-    del.textContent = "×";
-    del.onclick = ()=>{
-      if (!confirm("Удалить этот чат?")) return;
-      data.chats=data.chats.filter(x=>x.id!==c.id);
-      if (!data.chats.length) makeChat();
-      else {if(data.activeId===c.id)data.activeId=data.chats[0].id;save();render();}
-    };
-    row.append(name,pin,del);
-    $("chatList").appendChild(row);
-  });
+
+  [...data.chats]
+    .sort((a,b)=>Number(b.pinned)-Number(a.pinned))
+    .filter(c=>
+      c.title.toLowerCase().includes(q) ||
+      c.messages.some(m=>m.content.toLowerCase().includes(q))
+    )
+    .forEach(c=>{
+      const row = document.createElement("div");
+      row.className = "chat-item" + (c.id===data.activeId?" active":"");
+
+      const name = document.createElement("span");
+      name.className = "chat-name";
+      name.textContent = (c.pinned?"📌 ":"")+c.title;
+      name.onclick = ()=>{
+        data.activeId=c.id;
+        save();
+        render();
+        $("chatPanel").classList.remove("open");
+      };
+
+      const pin = document.createElement("button");
+      pin.textContent = "📌";
+      pin.onclick = ()=>{
+        c.pinned=!c.pinned;
+        save();
+        renderChats();
+      };
+
+      const del = document.createElement("button");
+      del.textContent = "×";
+      del.onclick = ()=>{
+        if (!confirm("Удалить этот чат?")) return;
+
+        data.chats=data.chats.filter(x=>x.id!==c.id);
+
+        if (!data.chats.length) {
+          makeChat();
+        } else {
+          if(data.activeId===c.id)data.activeId=data.chats[0].id;
+          save();
+          render();
+        }
+      };
+
+      row.append(name,pin,del);
+      $("chatList").appendChild(row);
+    });
 }
+
 function addMessage(role,content,image=null) {
   const chat=currentChat();
   chat.messages.push({role,content,image});
-  if (role==="user" && chat.title==="Новый чат") chat.title=content.slice(0,25)||"Новый чат";
-  save();render();
+
+  if (role==="user" && chat.title==="Новый чат") {
+    chat.title=content.slice(0,25)||"Новый чат";
+  }
+
+  save();
+  render();
 }
+
 function setTheme(theme) {
   const themes = {
     purple:["#100D18","#191323","#241B32","#A855F7"],
@@ -307,89 +406,161 @@ function setTheme(theme) {
     black:["#080808","#151515","#252525","#999999"],
     pink:["#1A0D18","#281323","#3A1B32","#EC4899"]
   };
+
   const t=themes[theme]||themes.purple;
   document.documentElement.style.setProperty("--bg",t[0]);
   document.documentElement.style.setProperty("--panel",t[1]);
   document.documentElement.style.setProperty("--bubble",t[2]);
   document.documentElement.style.setProperty("--accent",t[3]);
 }
+
 function loadSettings() {
   $("personality").value=data.settings.personality;
   $("theme").value=data.settings.theme;
   $("voice").checked=data.settings.voice;
   setTheme(data.settings.theme);
 }
+
 $("menuBtn").onclick=()=>$("chatPanel").classList.add("open");
 $("closeChats").onclick=()=>$("chatPanel").classList.remove("open");
-$("chatPanel").onclick=e=>{if(e.target===$("chatPanel"))$("chatPanel").classList.remove("open");};
-$("newChat").onclick=()=>{makeChat();$("chatPanel").classList.remove("open");};
+
+$("chatPanel").onclick=e=>{
+  if(e.target===$("chatPanel"))$("chatPanel").classList.remove("open");
+};
+
+$("newChat").onclick=()=>{
+  makeChat();
+  $("chatPanel").classList.remove("open");
+};
+
 $("search").oninput=renderChats;
+
 $("settingsBtn").onclick=()=>$("settingsPanel").classList.add("open");
 $("closeSettings").onclick=()=>$("settingsPanel").classList.remove("open");
+
 $("saveSettings").onclick=()=>{
   data.settings.personality=$("personality").value;
   data.settings.theme=$("theme").value;
   data.settings.voice=$("voice").checked;
-  save();loadSettings();$("settingsPanel").classList.remove("open");
+  save();
+  loadSettings();
+  $("settingsPanel").classList.remove("open");
 };
+
 $("photoBtn").onclick=()=>$("photoInput").click();
+
 let selectedImage=null;
+
 $("photoInput").onchange=async e=>{
-  const file=e.target.files[0]; if(!file)return;
+  const file=e.target.files[0];
+  if(!file)return;
+
   if(!file.type.startsWith("image/"))return alert("Выбери изображение.");
+
   const img=new Image();
+
   img.onload=()=>{
     const canvas=document.createElement("canvas");
     const scale=Math.min(512/img.width,512/img.height,1);
-    canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);
+
+    canvas.width=Math.round(img.width*scale);
+    canvas.height=Math.round(img.height*scale);
+
     canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);
+
     selectedImage=canvas.toDataURL("image/jpeg",0.65);
     $("messageInput").placeholder="Фото добавлено. Напиши вопрос...";
+
     URL.revokeObjectURL(img.src);
   };
+
   img.src=URL.createObjectURL(file);
 };
+
 $("sendBtn").onclick=send;
+
 $("messageInput").addEventListener("keydown",e=>{
-  if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send();}
+  if(e.key==="Enter"&&!e.shiftKey){
+    e.preventDefault();
+    send();
+  }
 });
+
 async function send() {
   const input=$("messageInput");
   const content=input.value.trim();
+
   if(!content&&!selectedImage)return;
+
   const image=selectedImage;
   selectedImage=null;
-  input.value="";input.placeholder="Напиши сообщение...";
+
+  input.value="";
+  input.placeholder="Напиши сообщение...";
+
   addMessage("user",content,image);
+
   if(content.startsWith("/запомни ")) {
-    data.memory.push(content.slice(9));save();
-    addMessage("assistant","Хорошо, сохраню это в памяти 🌙");return;
-  }
-  if(content==="/память") {
-    addMessage("assistant",data.memory.length?data.memory.map((x,i)=>(i+1)+". "+x).join("\n"):"Память пока пуста.");
+    data.memory.push(content.slice(9));
+    save();
+    addMessage("assistant","Хорошо, сохраню это в памяти 🌙");
     return;
   }
+
+  if(content==="/память") {
+    addMessage(
+      "assistant",
+      data.memory.length
+        ? data.memory.map((x,i)=>(i+1)+". "+x).join("\n")
+        : "Память пока пуста."
+    );
+    return;
+  }
+
   if(content.startsWith("/забыть ")) {
     const term=content.slice(8).toLowerCase();
+
     data.memory=data.memory.filter(x=>!x.toLowerCase().includes(term));
-    save();addMessage("assistant","Готово, подходящие записи удалены из памяти.");return;
+    save();
+
+    addMessage("assistant","Готово, подходящие записи удалены из памяти.");
+    return;
   }
+
   if(content.startsWith("/поиск ")) {
     showRandomStatus();
+
     try {
-      const r=await fetch("https://ru.wikipedia.org/api/rest_v1/page/summary/"+encodeURIComponent(content.slice(7)));
+      const r=await fetch(
+        "https://ru.wikipedia.org/api/rest_v1/page/summary/"+
+        encodeURIComponent(content.slice(7))
+      );
+
       const j=await r.json();
+
       addMessage("assistant",j.extract||"Не удалось найти статью.");
-    } catch(e) {addMessage("assistant","Не удалось выполнить поиск.");}
-    $("typing").hidden=true;return;
+    } catch(e) {
+      addMessage("assistant","Не удалось выполнить поиск.");
+    }
+
+    $("typing").hidden=true;
+    return;
   }
+
   showRandomStatus();
+
   try {
     const chat=currentChat();
+
     const messages=chat.messages.slice(-7).map(m=>({
       role:m.role==="assistant"?"assistant":"user",
       content:m.content
     }));
+
+    /* Получаем местоположение и часовой пояс */
+    const location = await getUserLocation(content);
+    const timezone = getUserTimezone();
+
     const response=await fetch("/api/chat",{
       method:"POST",
       headers:{"Content-Type":"application/json"},
@@ -397,31 +568,59 @@ async function send() {
         messages,
         image:image,
         personality:data.settings.personality,
-        memory:data.memory
+        memory:data.memory,
+        location:location,
+        timezone:timezone
       })
     });
+
     const result=await response.json();
-    if(!response.ok)throw new Error(result.error||"Ошибка сервера");
+
+    if(!response.ok) {
+      throw new Error(result.error||"Ошибка сервера");
+    }
+
     addMessage("assistant",result.reply||"Я не получил ответ.");
+
     if(data.settings.voice && "speechSynthesis" in window) {
       speechSynthesis.speak(new SpeechSynthesisUtterance(result.reply));
     }
+
   } catch(e) {
-    addMessage("assistant","Не удалось подключиться к серверу NIGHT AI. Проверь интернет или попробуй позже.\n\n"+e.message);
-  } finally {$("typing").hidden=true;}
+    addMessage(
+      "assistant",
+      "Не удалось подключиться к серверу NIGHT AI. Проверь интернет или попробуй позже.\n\n"+e.message
+    );
+  } finally {
+    $("typing").hidden=true;
+  }
 }
+
 $("micBtn").onclick=()=>{
   const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(!SpeechRecognition){alert("Голосовой ввод недоступен в этом браузере. Попробуй диктовку клавиатуры iPhone.");return;}
+
+  if(!SpeechRecognition){
+    alert("Голосовой ввод недоступен в этом браузере. Попробуй диктовку клавиатуры iPhone.");
+    return;
+  }
+
   const rec=new SpeechRecognition();
-  rec.lang="ru-RU";rec.onresult=e=>{
+  rec.lang="ru-RU";
+
+  rec.onresult=e=>{
     $("messageInput").value += e.results[0][0].transcript;
   };
+
   rec.start();
 };
-loadSettings();render();
+
+loadSettings();
+render();
+
 if("serviceWorker" in navigator) {
-  window.addEventListener("load",()=>navigator.serviceWorker.register("./service-worker.js").catch(()=>{}));
+  window.addEventListener("load",()=>{
+    navigator.serviceWorker.register("./service-worker.js").catch(()=>{});
+  });
 }
 </script>
 </body>
